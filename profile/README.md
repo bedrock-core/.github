@@ -1,5 +1,5 @@
 <p align="center">
-  <img alt="Bedrock Core" src="assets/logo.png">
+  <img alt="@bedrock-core" src="assets/logo.png">
 </p>
 
 <h1 align="center">Addons Better Connected</h1>

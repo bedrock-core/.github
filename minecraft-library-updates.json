@@ -22,7 +22,7 @@
       "enabled": false
     },
     {
-      "description": "Internal Core dependencies follow the coordinated release process.",
+      "description": "Internal @bedrock-core dependencies follow the coordinated release process.",
       "matchPackageNames": ["@bedrock-core/*", "bedrock-core/*"],
       "enabled": false
     },
