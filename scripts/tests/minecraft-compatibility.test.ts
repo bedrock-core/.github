@@ -217,3 +217,37 @@ test('preserves the last exact Preview SDK while its track is pending', () => {
   assert.equal(minecraftPeerRange(existing, versions), '~2.11.0 || 2.12.0-rc.1.26.70-preview.26 || 2.13.0-beta.1.26.70-preview.23');
   assert.equal(minecraftPeerRange('>=2.9.0 || >=2.10.0-0', ['2.11.0']), '~2.11.0');
 });
+
+test('prepares peers for overlapping Preview lines and retires a line when its stable target is ready', (t) => {
+  const root = project(t);
+  const library = path.join(root, 'package.json');
+  const nextPreview: Release = {
+    gameVersion: '1.27.0.20',
+    gameChannel: 'preview',
+    vanillaData: '1.27.0-preview.20',
+    apis: { beta: { server: '2.14.0-beta.1.27.0-preview.20', serverUi: '2.6.0-beta.1.27.0-preview.20' } },
+  };
+  const released: Release = {
+    gameVersion: '1.26.70.1',
+    gameChannel: 'stable',
+    vanillaData: '1.26.70',
+    apis: { stable: { server: '2.12.0', serverUi: '2.4.0' } },
+  };
+  writeJson(library, { peerDependencies: { '@minecraft/server': '*', '@minecraft/vanilla-data': '*' } });
+  prepareMinecraftUpdate(root, createMatrix([...releases, nextPreview]));
+
+  let peers = readJson(library).peerDependencies;
+  assert(semver.satisfies('2.13.0-beta.1.26.70-preview.23', peers['@minecraft/server']));
+  assert(semver.satisfies('2.14.0-beta.1.27.0-preview.20', peers['@minecraft/server']));
+  assert.equal(peers['@minecraft/vanilla-data'], '1.26.50 || 1.26.60 || 1.26.70-preview.23 || 1.27.0-preview.20');
+
+  const stableReleases = releases.filter(release => release.gameChannel === 'stable');
+  prepareMinecraftUpdate(root, createMatrix([...stableReleases, nextPreview]));
+  assert.deepEqual(readJson(library).peerDependencies, peers);
+
+  prepareMinecraftUpdate(root, createMatrix([...stableReleases, released, nextPreview]));
+  peers = readJson(library).peerDependencies;
+  assert(!semver.satisfies('2.13.0-beta.1.26.70-preview.23', peers['@minecraft/server']));
+  assert(semver.satisfies('2.14.0-beta.1.27.0-preview.20', peers['@minecraft/server']));
+  assert.equal(peers['@minecraft/vanilla-data'], '1.26.50 || 1.26.60 || 1.26.70 || 1.27.0-preview.20');
+});

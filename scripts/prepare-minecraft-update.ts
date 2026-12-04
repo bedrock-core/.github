@@ -8,6 +8,7 @@ import { stableLines, type createMatrix } from './resolve-minecraft-compatibilit
 type Matrix = ReturnType<typeof createMatrix>;
 
 const vanillaDataPackage = '@minecraft/vanilla-data';
+const previewSdk = /-(rc|beta)\.(\d+\.\d+\.\d+)-preview\.\d+$/;
 
 interface PackageManifest {
   name?: string;
@@ -17,7 +18,12 @@ interface PackageManifest {
   peerDependencies?: Record<string, string>;
 }
 
-export function minecraftPeerRange(current: string, versions: readonly string[]): string {
+function unreleasedPreview(line: string, stableGames: readonly string[]): boolean {
+  const oldest = stableGames.at(-1);
+  return !stableGames.includes(line) && (!oldest || semver.gt(line, oldest));
+}
+
+export function minecraftPeerRange(current: string, versions: readonly string[], stableGames: readonly string[] = []): string {
   const stable: string[] = [];
   for (const version of versions.filter(version => !semver.prerelease(version)).sort(semver.compare)) {
     if (!stable.some(range => semver.satisfies(version, range))) { stable.push(`~${version}`); }
@@ -25,15 +31,17 @@ export function minecraftPeerRange(current: string, versions: readonly string[])
 
   if (!stable.length) { return current; }
 
-  const previousPreview = current.split('||').map(clause => clause.trim())
-    .filter(version => /-(rc|beta)\.\d+\.\d+\.\d+-preview\.\d+$/.test(version) && semver.valid(version))
-    .sort(semver.rcompare);
-  const preview = ['rc', 'beta'].flatMap(track => {
-    const matchesTrack = (version: string): boolean => semver.prerelease(version)?.[0] === track;
-    const version = versions.find(matchesTrack) ?? previousPreview.find(matchesTrack);
-
-    return version ? [version] : [];
-  }).sort(semver.compare);
+  const previews = new Map<string, string>();
+  const previous = current.split('||').map(clause => clause.trim()).filter(version => semver.valid(version));
+  for (const version of previous.sort(semver.compare)) {
+    const match = previewSdk.exec(version);
+    if (match && unreleasedPreview(match[2], stableGames)) { previews.set(match[1] + '.' + match[2], version); }
+  }
+  for (const version of versions) {
+    const match = previewSdk.exec(version);
+    if (match) { previews.set(match[1] + '.' + match[2], version); }
+  }
+  const preview = [...previews.values()].sort(semver.compare);
   const range = [...stable, ...preview].join(' || ');
 
   assert(versions.every(version => semver.satisfies(version, range)), `Peer range ${range} does not cover ${versions.join(', ')}`);
@@ -41,10 +49,15 @@ export function minecraftPeerRange(current: string, versions: readonly string[])
   return range;
 }
 
-function vanillaDataPeerRange(current: string, versions: readonly string[]): string {
-  const tracks = new Set(versions.map(version => semver.prerelease(version)?.[0]));
+function vanillaDataPeerRange(current: string, versions: readonly string[], stableGames: readonly string[]): string {
+  const track = (version: string): string | number | undefined => {
+    const prerelease = semver.prerelease(version)?.[0];
+    return prerelease === 'preview' ? version.split('-')[0] : prerelease;
+  };
+  const tracks = new Set(versions.map(track));
   const retained = current.split('||').map(version => version.trim())
-    .filter(version => semver.valid(version) && !tracks.has(semver.prerelease(version)?.[0]));
+    .filter(version => semver.valid(version) && !tracks.has(track(version))
+      && (semver.prerelease(version)?.[0] !== 'preview' || unreleasedPreview(version.split('-')[0], stableGames)));
 
   return [...new Set([...versions, ...retained])].sort(semver.compare).join(' || ');
 }
@@ -58,11 +71,8 @@ export function prepareMinecraftUpdate(root: string, matrix: Matrix): void {
     .filter(row => row.gameChannel === 'stable' && row.apiChannel === 'stable')
     .slice(0, stableLines);
   const stable = stableTargets[0];
-  const previewTargets = ['rc', 'beta'].flatMap(channel => {
-    const target = targets.find(row => row.gameChannel === 'preview' && row.apiChannel === channel);
-
-    return target ? [target] : [];
-  });
+  const stableGames = stableTargets.map(row => row.engineVersion);
+  const previewTargets = targets.filter(row => row.gameChannel === 'preview' && row.apiChannel !== 'stable');
   const sdkTargets = [...stableTargets, ...previewTargets];
   const files = new Set([
     'package.json',
@@ -96,8 +106,8 @@ export function prepareMinecraftUpdate(root: string, matrix: Matrix): void {
         if (!versions.length) { continue; }
 
         const range = name === vanillaDataPackage
-          ? vanillaDataPeerRange(current, versions)
-          : minecraftPeerRange(current, versions);
+          ? vanillaDataPeerRange(current, versions, stableGames)
+          : minecraftPeerRange(current, versions, stableGames);
 
         if (current !== range) {
           pkg.peerDependencies[name] = range;

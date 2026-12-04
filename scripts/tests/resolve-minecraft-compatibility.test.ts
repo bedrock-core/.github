@@ -108,6 +108,44 @@ test('a late GameTest package leaves build-only compatibility available', () => 
   assert.deepEqual(native.games, result.games);
 });
 
+test('keeps both active Preview lines until their own retail build is available', () => {
+  const inputs = sources();
+  addBuild(inputs, '1.21.10.21', 'preview');
+  addBuild(inputs, '1.27.0.20', 'preview');
+  install(inputs, 'vanillaData', '1.27.0-preview.20');
+  install(inputs, 'gameTest', '1.0.0-beta.1.27.0-preview.20');
+  install(inputs, 'server', '2.14.0-beta.1.27.0-preview.20');
+  install(inputs, 'serverUi', '2.6.0-beta.1.27.0-preview.20');
+  const resolve = () => resolveCompatibility(inputs, { requireGameTest: true });
+
+  inputs.bds.linux.versions.push('1.26.70.1');
+  const pending = resolve();
+  assert.deepEqual(pending.games.map(game => game.gameVersion), ['1.26.61.1', '1.26.52.3', '1.27.0.20', '1.26.70.23']);
+  assert(pending.matrix.include.some(row => row.id === '1.26.70.23-preview-beta'));
+  assert(pending.matrix.include.some(row => row.id === '1.27.0.20-preview-beta'));
+
+  inputs.bds.windows.versions.push('1.26.70.1');
+  install(inputs, 'vanillaData', '1.26.70');
+  install(inputs, 'gameTest', '1.0.0-beta.1.26.70-stable');
+  install(inputs, 'server', '2.12.0');
+  install(inputs, 'serverUi', '2.4.0');
+  inputs.samples.push({
+    gameVersion: '1.26.70.1', gameChannel: 'stable', ref: 'v1.26.70.1', sha: 'c'.repeat(40),
+    modules: [{ name: 'server_2.12.0.json' }, { name: 'server-ui_2.4.0.json' }],
+  });
+  const released = resolve();
+  assert.deepEqual(released.games.map(game => game.gameVersion), ['1.26.70.1', '1.26.61.1', '1.27.0.20']);
+  assert(released.matrix.include.some(row => row.id === '1.26.70.1-stable-stable'));
+  assert(!released.matrix.include.some(row => row.id.startsWith('1.26.70.23-preview-')));
+});
+
+test('keeps an unreleased Preview when a newer line reaches retail first', () => {
+  const inputs = sources();
+  addBuild(inputs, '1.27.0.1');
+  const result = resolveCompatibility(inputs);
+  assert(result.matrix.include.some(row => row.id === '1.26.70.23-preview-beta'));
+});
+
 test('the previous stable lines stay testable while a new stable line waits', () => {
   const inputs = sources();
 

@@ -145,6 +145,8 @@ export function createMatrix(releases: RuntimeRelease[]): Compatibility['matrix'
 function selectGames(bds: BdsIndex): { games: Record<GameChannel, Game[]>; pending: string[] } {
   const pending: string[] = [];
   const games = { stable: [], preview: [] } as Record<GameChannel, Game[]>;
+  const releasedLines = new Set<string>();
+  let oldestSupportedLine: string | undefined;
 
   for (const gameChannel of gameChannels) {
     const field = gameChannel === 'stable' ? 'versions' : 'preview_versions';
@@ -166,7 +168,15 @@ function selectGames(bds: BdsIndex): { games: Record<GameChannel, Game[]>; pendi
       if (!readyPerLine.has(line) && available.has(version) && linux.includes(version)) { readyPerLine.set(line, version); }
     }
 
-    const latest = [...latestPerLine.entries()].slice(0, gameChannel === 'stable' ? stableLines : 1);
+    if (gameChannel === 'stable') {
+      for (const line of readyPerLine.keys()) { releasedLines.add(line); }
+      oldestSupportedLine = [...readyPerLine.keys()].slice(0, stableLines).at(-1);
+    }
+
+    const lines = [...latestPerLine.entries()];
+    // Keep unreleased Preview lines in the active release window, including during staggered releases.
+    const latest = gameChannel === 'stable' ? lines.slice(0, stableLines) : lines.filter(([line]) =>
+      !releasedLines.has(line) && (!oldestSupportedLine || compare(line, oldestSupportedLine) > 0));
 
     for (const [line, version] of latest) {
       if (readyPerLine.get(line) !== version) {
@@ -175,7 +185,8 @@ function selectGames(bds: BdsIndex): { games: Record<GameChannel, Game[]>; pendi
     }
 
     // One older stable line can still be tested during a staged release.
-    const ready = [...readyPerLine.values()].slice(0, gameChannel === 'stable' ? stableLines + 1 : 1);
+    const ready = gameChannel === 'stable' ? [...readyPerLine.values()].slice(0, stableLines + 1)
+      : latest.flatMap(([line]) => readyPerLine.get(line) ?? []);
 
     games[gameChannel] = ready.map(gameVersion => ({ gameVersion, gameChannel }));
   }
