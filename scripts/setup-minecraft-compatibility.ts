@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { manifestVersion, type createMatrix } from './resolve-minecraft-compatibility.ts';
@@ -67,7 +67,7 @@ export function prepareProject(root: string, target: Target, fixtures: readonly 
   }
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const target = JSON.parse(process.env.COMPATIBILITY_ROW ?? 'null') as Target | null;
 
   assert(target?.id, 'COMPATIBILITY_ROW must contain the resolved matrix row');
