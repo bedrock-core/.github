@@ -82,6 +82,7 @@
       "managerFilePatterns": ["/^sources\\.json$/"],
       "matchStrings": [
         "bds.{\"depName\": \"Bedrock Dedicated Server builds\", \"packageName\": repository, \"datasource\": \"git-refs\", \"currentValue\": branch, \"currentDigest\": commit}",
+        "schemaBranches.{\"depName\": \"Mojang Bedrock schemas (\" & branch & \")\", \"packageName\": repository, \"datasource\": \"git-refs\", \"currentValue\": branch, \"currentDigest\": commit}",
         "$each(npm, function($value, $name) { {\"depName\": $name, \"datasource\": \"custom.minecraft-npm\", \"currentValue\": $value} })",
         "$each(releases, function($value, $name) { {\"depName\": $name, \"datasource\": \"custom.minecraft-releases\", \"currentValue\": $value} })"
       ]
