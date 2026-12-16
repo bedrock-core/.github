@@ -66,7 +66,7 @@ test('maps npm packages to native manifest versions', () => {
   assert.equal(manifestVersion('2.13.0-beta.1.26.70-preview.23'), '2.13.0-beta');
 });
 
-test('retargets fixture manifests and build targets while preserving pack identity and entrypoints', (t) => {
+test('retargets fixture manifests while preserving pack identity and entrypoints', (t) => {
   const root = project(t);
   const fixture = path.join(root, 'packages/test-fixtures');
   const manifest = {
@@ -75,7 +75,6 @@ test('retargets fixture manifests and build targets while preserving pack identi
     dependencies: [{ module_name: '@minecraft/server', version: '2.10.0' }, { uuid: 'peer', version: '1.0.0' }],
   };
 
-  writeJson(path.join(fixture, 'config.json'), { targetVersion: '1.26.50', packs: { behaviorPack: './packs/BP' } });
   writeJson(path.join(fixture, 'packs/BP/manifest.json'), manifest);
   writeJson(path.join(fixture, 'packs/BP/manifest.test.json'), { extends: './manifest.json', dependencies: [{ module_name: '@minecraft/server-gametest', version: 'old' }] });
   writeJson(path.join(root, 'unrelated/manifest.json'), manifest);
@@ -89,7 +88,6 @@ test('retargets fixture manifests and build targets while preserving pack identi
   assert.deepEqual(selected.dependencies[1], manifest.dependencies[1]);
   assert.equal(selected.dependencies[0].version, '2.13.0-beta');
   assert.equal(readJson(path.join(fixture, 'packs/BP/manifest.test.json')).dependencies[0].version, '1.0.0-beta');
-  assert.equal(readJson(path.join(fixture, 'config.json')).targetVersion, '1.26.70');
   assert.deepEqual(readJson(path.join(root, 'unrelated/manifest.json')), manifest);
   assert.equal(readJson(path.join(root, 'package.json')).resolutions['@minecraft/vanilla-data'], '1.26.70-preview.23');
   assert.equal(readJson(path.join(root, 'package.json')).resolutions.unrelated, '1.0.0');
@@ -108,7 +106,7 @@ test('preserves the published Builder and BDS Runner dependencies', (t) => {
   const manifest = path.join(root, 'package.json');
   const fixtureFile = path.join(root, 'packages/test-fixtures/package.json');
   const fixture = {
-    scripts: { build: 'bc-builder build config.json test', typecheck: 'tsc --noEmit' },
+    scripts: { build: 'bc-builder build --profile test', typecheck: 'tsc --noEmit' },
     devDependencies: { '@bedrock-core/builder': '0.2.0' },
   };
 

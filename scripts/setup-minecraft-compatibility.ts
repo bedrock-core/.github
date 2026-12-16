@@ -54,15 +54,6 @@ export function prepareProject(root: string, target: Target, fixtures: readonly 
 
   for (const fixture of fixtures) {
     const fixtureRoot = path.join(root, fixture);
-    const configPath = path.join(fixtureRoot, 'config.json');
-
-    if (existsSync(configPath)) {
-      const config = readJson<{ targetVersion?: string }>(configPath);
-
-      config.targetVersion = target.engineVersion;
-      writeJson(configPath, config);
-    }
-
     retargetManifests(path.join(fixtureRoot, 'packs'), target);
   }
 }
