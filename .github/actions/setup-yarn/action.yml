@@ -18,7 +18,8 @@ runs:
     - name: Install Corepack
       shell: bash
       run: |
-        npm install --global corepack@0.36.0
+        # Windows runners ship Yarn shims in npm's global prefix.
+        npm install --global corepack@0.36.0 ${{ runner.os == 'Windows' && '--force' || '' }}
         corepack enable yarn
     - uses: actions/setup-node@v7
       if: inputs.lockfile != ''

@@ -1,0 +1,30 @@
+name: Test shared Yarn setup
+
+on:
+  push:
+    paths:
+      - .github/actions/setup-yarn/**
+      - .github/workflows/setup-yarn.yml
+  pull_request:
+    paths:
+      - .github/actions/setup-yarn/**
+      - .github/workflows/setup-yarn.yml
+
+permissions:
+  contents: read
+
+jobs:
+  setup:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-yarn
+        with:
+          lockfile: yarn.lock
+      - name: Verify the workspace Yarn version
+        shell: bash
+        run: test "yarn@$(yarn --version)" = "$(node -p 'require("./package.json").packageManager')"
